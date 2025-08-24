@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مكتبة ألعاب</title>
+  <style>
+    :root { --bg:#0f172a; --card:#111827; --muted:#94a3b8; --text:#e5e7eb; --accent:#22d3ee; --good:#22c55e; --bad:#ef4444; }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial; background:var(--bg); color:var(--text)}
+    header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,rgba(15,23,42,.95),rgba(15,23,42,.7));backdrop-filter:blur(8px);border-bottom:1px solid #1f2937}
+    .wrap{max-width:1100px;margin:auto;padding:16px}
+    .title{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .title h1{margin:0;font-size:24px}
+    .search{display:flex;gap:8px;align-items:center}
+    input[type="search"]{width:220px;background:#0b1220;border:1px solid #1f2937;border-radius:12px;padding:10px 12px;color:var(--text)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;padding:16px}
+    .card{background:var(--card);border:1px solid #1f2937;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+    .card .thumb{height:140px;background:#0b1220;display:flex;align-items:center;justify-content:center;font-size:56px}
+    .card .body{padding:12px}
+    .card h3{margin:0 0 6px;font-size:18px}
+    .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .tag{font-size:12px;border:1px solid #263244;color:var(--muted);padding:2px 8px;border-radius:999px}
+    .btn{appearance:none;border:0;border-radius:12px;padding:10px 14px;cursor:pointer;background:var(--accent);color:#00151a;font-weight:700}
+    .btn.secondary{background:#1f2937;color:var(--text);border:1px solid #263244}
+
+    /* Modal */
+    dialog{width:min(100%,920px);height:min(95dvh,720px);border:1px solid #1f2937;border-radius:20px;overflow:hidden;padding:0;background:#0b1220;color:var(--text)}
+    dialog::backdrop{background:rgba(2,6,23,.75)}
+    .modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #1f2937;background:#0b1220}
+    .modal-title{display:flex;align-items:center;gap:10px}
+    .modal-content{display:grid;grid-template-columns:320px 1fr; height:calc(100% - 54px)}
+    .sidebar{border-left:1px solid #1f2937;padding:12px;overflow:auto}
+    .gamepane{position:relative;padding:12px;display:flex;align-items:center;justify-content:center;background:#020617}
+    .ctl{display:flex;gap:8px;flex-wrap:wrap}
+    .stat{font-size:13px;color:var(--muted)}
+
+    @media (max-width: 860px){
+      .modal-content{grid-template-columns:1fr}
+      .sidebar{order:2;border-left:0;border-top:1px solid #1f2937}
+    }
+
+    /* Generic game containers */
+    .game-wrap{display:flex;align-items:center;justify-content:center}
+    canvas{background:#0b1220;border:1px solid #1f2937;border-radius:12px}
+    .hint{font-size:12px;color:var(--muted)}
+
+    /* XO */
+    .xo-grid{display:grid;grid-template-columns:repeat(3,84px);gap:10px}
+    .xo-cell{width:84px;height:84px;border-radius:14px;border:1px solid #223047;background:#0b1220;color:var(--text);font-size:42px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+    /* Memory */
+    .mem-grid{display:grid;grid-template-columns:repeat(4,72px);gap:10px}
+    .mem-card{width:72px;height:72px;border-radius:12px;border:1px solid #223047;background:#0b1220;display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer;transition:transform .15s}
+    .mem-card.revealed{transform:scale(1.05);background:#12223b}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap title">
+      <h1>🎮 مكتبة الألعاب</h1>
+      <div class="search">
+        <input id="search" type="search" placeholder="ابحث عن لعبة…" />
+        <button class="btn secondary" id="darkToggle" title="وضع النهار/الليل">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <p style="color:var(--muted);margin-top:12px">تشكيلة صغيرة لطيفة من الألعاب الخفيفة — تعمل مباشرة من المتصفح وبالعربية. اضغط على أي لعبة للبدء. ✅</p>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <!-- Modal -->
+  <dialog id="modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        <span style="font-size:20px" id="mIcon">🎯</span>
+        <strong id="mTitle">عنوان اللعبة</strong>
+      </div>
+      <div class="ctl">
+        <button class="btn secondary" id="btnReset">إعادة</button>
+        <button class="btn" id="btnPlay">ابدأ</button>
+        <button class="btn secondary" id="btnClose">إغلاق</button>
+      </div>
+    </div>
+    <div class="modal-content">
+      <aside class="sidebar">
+        <div class="stat" id="mDesc"></div>
+        <div style="height:12px"></div>
+        <div class="hint" id="mHint"></div>
+        <div style="height:12px"></div>
+        <div class="stat">النقاط/النتيجة: <span id="mScore">0</span></div>
+      </aside>
+      <main class="gamepane">
+        <div id="gameHost" class="game-wrap"></div>
+      </main>
+    </div>
+  </dialog>
+
+  <script>
+    const $ = (s, r=document)=>r.querySelector(s);
+    const $$ = (s, r=document)=>Array.from(r.querySelectorAll(s));
+
+    const GAMES = [
+      { id:'xo', name:'اكس-أو (XO)', icon:'❌⭕', tags:['كلاسيك','ذكاء'],
+        desc:'كلاسيكية الثلاثة على التوالي. العب ضد صديق على نفس الجهاز.',
+        hint:'انقر على المربعات الفارغة. يتناوب اللاعبان: X ثم O.',
+        mount: mountXO },
+      { id:'snake', name:'الثعبان', icon:'🐍', tags:['أركيد','سرعة'],
+        desc:'اجمع الطعام وابتعد عن الجدران وجسدك.',
+        hint:'الأسهم للتحكم (أو WASD).',
+        mount: mountSnake },
+      { id:'flappy', name:'الطائر الطائر', icon:'🐤', tags:['أركيد','رد فعل'],
+        desc:'اضغط لتطير ومر بين الأنابيب.',
+        hint:'انقر/مسافة للقفز. لا تلمس الأنابيب!',
+        mount: mountFlappy },
+      { id:'memory', name:'الذاكرة', icon:'🧠', tags:['ألغاز','تركيز'],
+        desc:'اقلب البطاقات وابحث عن الأزواج المتطابقة.',
+        hint:'حاول تذكر مواقع الرموز. أقل عدد محاولات يربح.',
+        mount: mountMemory },
+      { id:'break', name:'كسر الطوب', icon:'🧱', tags:['أركيد','مهارة'],
+        desc:'ارتد الكرة لكسر كل الطوب دون إسقاطها.',
+        hint:'الفأرة أو الأسهم لتحريك المضرب.',
+        mount: mountBreakout },
+    ];
+
+    const grid = $('#grid');
+    const modal = $('#modal');
+    const host = $('#gameHost');
+    const mTitle = $('#mTitle');
+    const mIcon = $('#mIcon');
+    const mDesc = $('#mDesc');
+    const mHint = $('#mHint');
+    const mScore = $('#mScore');
+    const btnPlay = $('#btnPlay');
+    const btnReset = $('#btnReset');
+    const btnClose = $('#btnClose');
+
+    let currentGame = null; // { id, api }
+
+    function renderGrid(list){
+      grid.innerHTML = '';
+      list.forEach(g=>{
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="thumb">${g.icon}</div>
+          <div class="body">
+            <h3>${g.name}</h3>
+            <div class="tags">${g.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+            <div style="height:10px"></div>
+            <button class="btn" data-open="${g.id}">العب الآن</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      $$('[data-open]').forEach(b=> b.addEventListener('click', e=> openGame(e.target.getAttribute('data-open'))));
+    }
+
+    function openGame(id){
+      const g = GAMES.find(x=>x.id===id);
+      if(!g) return;
+      mTitle.textContent = g.name;
+      mIcon.textContent = g.icon;
+      mDesc.textContent = g.desc;
+      mHint.textContent = g.hint;
+      mScore.textContent = '0';
+      host.innerHTML='';
+      currentGame = { id: g.id, api: g.mount(host, score=>{ mScore.textContent = score; }) };
+      modal.showModal();
+    }
+
+    btnPlay.addEventListener('click',()=> currentGame?.api.start?.());
+    btnReset.addEventListener('click',()=> currentGame?.api.reset?.());
+    btnClose.addEventListener('click',()=>{ currentGame?.api.destroy?.(); modal.close(); host.innerHTML=''; });
+
+    // search
+    $('#search').addEventListener('input', (e)=>{
+      const q = e.target.value.trim();
+      const list = !q? GAMES : GAMES.filter(g => (g.name+g.tags.join(' ')).includes(q));
+      renderGrid(list);
+    });
+
+    // dark toggle (simple invert)
+    $('#darkToggle').addEventListener('click',()=>{
+      document.documentElement.style.filter = document.documentElement.style.filter ? '' : 'invert(1) hue-rotate(180deg)';
+    });
+
+    renderGrid(GAMES);
+
+    /* ===================== GAMES ===================== */
+
+    // 1) XO (local 2 players)
+    function mountXO(root, onScore){
+      let board = Array(9).fill('');
+      let turn = 'X';
+      let finished = false;
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div style="text-align:center">
+        <div class="stat">دور اللاعب: <strong id="xoTurn">X</strong></div>
+        <div style="height:10px"></div>
+        <div class="xo-grid" id="xoGrid"></div>
+      </div>`;
+      root.appendChild(wrap);
+      const grid = $('#xoGrid', wrap);
+      const xoTurn = $('#xoTurn', wrap);
+
+      function checkWin(b){
+        const W = [ [0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6] ];
+        for(const [a,b2,c] of W){ if(b[a] && b[a]===b[b2] && b[a]===b[c]) return b[a]; }
+        if(b.every(x=>x)) return 'draw';
+        return null;
+      }
+
+      function render(){
+        grid.innerHTML='';
+        board.forEach((v,i)=>{
+          const cell=document.createElement('button');
+          cell.className='xo-cell';
+          cell.textContent=v;
+          cell.disabled=!!v || finished;
+          cell.addEventListener('click',()=>{
+            if(finished||board[i]) return;
+            board[i]=turn;
+            const res = checkWin(board);
+            if(res){
+              finished = true;
+              onScore(res==='draw'? 'تعادل' : (res+ ' فاز'));
+            }else{
+              turn = turn==='X'?'O':'X';
+              xoTurn.textContent = turn;
+            }
+            render();
+          });
+          grid.appendChild(cell);
+        });
+      }
+
+      render();
+      return { start(){}, reset(){ board=Array(9).fill(''); turn='X'; finished=false; xoTurn.textContent=turn; render(); onScore(0); }, destroy(){} };
+    }
+
+    // 2) Snake
+    function mountSnake(root, onScore){
+      const W=420,H=420,S=20; // grid 21x21
+      const c=document.createElement('canvas'); c.width=W; c.height=H; root.appendChild(c);
+      const ctx=c.getContext('2d');
+      let dir={x:1,y:0}, snake=[{x:5,y:10}], food=spawn(), score=0, loop, speed=110, alive=false;
+
+      function spawn(){ return {x:Math.floor(Math.random()* (W/S)), y:Math.floor(Math.random()* (H/S))}; }
+      function drawRect(x,y,w,h){ ctx.fillRect(x,y,w,h); }
+      function tick(){
+        const head={x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+        if(head.x<0||head.y<0||head.x>=W/S||head.y>=H/S|| snake.some(p=>p.x===head.x&&p.y===head.y)) { alive=false; clearInterval(loop); }
+        else{
+          snake.unshift(head);
+          if(head.x===food.x && head.y===food.y){ score++; onScore(score); food=spawn(); if(speed>60){ speed-=3; clearInterval(loop); loop=setInterval(tick,speed);} }
+          else snake.pop();
+        }
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle='#10b981'; snake.forEach(p=>drawRect(p.x*S,p.y*S,S-2,S-2));
+        ctx.fillStyle='#f59e0b'; drawRect(food.x*S,food.y*S,S-2,S-2);
+      }
+      function start(){ if(alive) return; alive=true; loop=setInterval(tick,speed); }
+      function reset(){ clearInterval(loop); dir={x:1,y:0}; snake=[{x:5,y:10}]; food=spawn(); score=0; speed=110; onScore(score); ctx.clearRect(0,0,W,H); start(); }
+      function destroy(){ clearInterval(loop); window.removeEventListener('keydown',key); }
+      function key(e){ const k=e.key; if(k==='ArrowUp'||k==='w') if(dir.y!==1) dir={x:0,y:-1};
+                        if(k==='ArrowDown'||k==='s') if(dir.y!==-1) dir={x:0,y:1};
+                        if(k==='ArrowLeft'||k==='a') if(dir.x!==1) dir={x:-1,y:0};
+                        if(k==='ArrowRight'||k==='d') if(dir.x!==-1) dir={x:1,y:0};
+                        if(k===' '){ start(); } }
+      window.addEventListener('keydown',key);
+      onScore(0);
+      return { start, reset, destroy };
+    }
+
+    // 3) Flappy
+    function mountFlappy(root,onScore){
+      const W=500,H=600; const c=document.createElement('canvas'); c.width=W; c.height=H; root.appendChild(c);
+      const ctx=c.getContext('2d');
+      let bird={x:120,y:240,vy:0}, grav=0.5, jump=-8, pipes=[], t=0, score=0, alive=false, loop;
+      function addPipe(){ const gap=140, top=50+Math.random()*(H-gap-100); pipes.push({x:W,top:top,heightTop:top, gap:gap}); }
+      function tick(){
+        t++; if(t%90===0) addPipe();
+        bird.vy+=grav; bird.y+=bird.vy;
+        pipes.forEach(p=> p.x-=3);
+        pipes = pipes.filter(p=> p.x>-80);
+        // collisions
+        for(const p of pipes){
+          const inX = bird.x>p.x-20 && bird.x<p.x+60;
+          const hitTop = inX && bird.y < p.heightTop;
+          const hitBot = inX && bird.y > p.heightTop + p.gap;
+          if(hitTop||hitBot|| bird.y<0 || bird.y>H){ gameOver(); return; }
+          if(!p.counted && p.x+60<bird.x){ p.counted=true; score++; onScore(score); }
+        }
+        draw();
+      }
+      function draw(){
+        ctx.clearRect(0,0,W,H);
+        // bg
+        ctx.fillStyle='#0b1220'; ctx.fillRect(0,0,W,H);
+        // pipes
+        ctx.fillStyle='#22c55e';
+        pipes.forEach(p=>{ ctx.fillRect(p.x,0,60,p.heightTop); ctx.fillRect(p.x,p.heightTop+p.gap,60,H-(p.heightTop+p.gap)); });
+        // bird
+        ctx.fillStyle='#eab308'; ctx.beginPath(); ctx.arc(bird.x,bird.y,14,0,Math.PI*2); ctx.fill();
+      }
+      function flap(){ bird.vy=jump; }
+      function start(){ if(alive) return; pipes=[]; t=0; score=0; onScore(score); bird={x:120,y:240,vy:0}; alive=true; loop=setInterval(tick,16); }
+      function reset(){ clearInterval(loop); alive=false; start(); }
+      function destroy(){ clearInterval(loop); c.removeEventListener('pointerdown',flap); window.removeEventListener('keydown',space); }
+      function space(e){ if(e.key===' '){ flap(); } }
+      function gameOver(){ clearInterval(loop); alive=false; }
+      c.addEventListener('pointerdown',flap); window.addEventListener('keydown',space);
+      draw(); onScore(0);
+      return { start, reset, destroy };
+    }
+
+    // 4) Memory
+    function mountMemory(root,onScore){
+      const wrap=document.createElement('div');
+      wrap.innerHTML = `<div style="text-align:center">
+        <div class="mem-grid" id="memGrid"></div>
+        <div style="height:10px"></div>
+        <div class="hint">الأيقونات تُخلط في كل مرة.</div>
+      </div>`;
+      root.appendChild(wrap);
+      const grid = $('#memGrid', wrap);
+      const icons = ['🍎','🍋','🍇','🍓','🥝','🍊','🍉','🍒'];
+      let deck, first=null, lock=false, found=0, tries=0;
+
+      function setup(){
+        deck = shuffle([...icons, ...icons]).map((v,i)=>({id:i, v, open:false, done:false}));
+        render(); onScore(0); first=null; lock=false; found=0; tries=0;
+      }
+      function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+      function flip(idx){ if(lock) return; const c=deck[idx]; if(c.done||c.open) return; c.open=true; render();
+        if(!first){ first=c; return; }
+        tries++; if(c.v===first.v){ c.done=first.done=true; found+=2; onScore(`${found}/16 محاولات: ${tries}`); first=null; if(found===deck.length){ /*win*/ }
+        } else { lock=true; setTimeout(()=>{ c.open=false; first.open=false; first=null; lock=false; render(); onScore(`${found}/16 محاولات: ${tries}`); },600); }
+      }
+      function render(){ grid.innerHTML='';
+        deck.forEach((c,i)=>{ const el=document.createElement('button'); el.className='mem-card'+(c.open||c.done?' revealed':''); el.textContent=(c.open||c.done)? c.v : '❓'; el.addEventListener('click',()=>flip(i)); grid.appendChild(el); }); }
+
+      setup();
+      return { start(){}, reset(){ setup(); }, destroy(){} };
+    }
+
+    // 5) Breakout
+    function mountBreakout(root,onScore){
+      const W=520,H=440; const c=document.createElement('canvas'); c.width=W; c.height=H; root.appendChild(c);
+      const ctx=c.getContext('2d');
+      let paddle={x:W/2-45,y:H-20,w:90,h:12}, ball={x:W/2,y:H-40,vx:3,vy:-3,r:7}, bricks=[], rows=5, cols=8, bw=58,bh=18, gap=6, offset=40, score=0, alive=false, loop;
+
+      function setup(){ bricks=[]; for(let r=0;r<rows;r++){ for(let c2=0;c2<cols;c2++){ bricks.push({x:offset+c2*(bw+gap), y:offset+r*(bh+gap), w:bw, h:bh, hit:false}); } } }
+      function draw(){ ctx.clearRect(0,0,W,H);
+        // paddle & ball
+        ctx.fillStyle='#38bdf8'; ctx.fillRect(paddle.x,paddle.y,paddle.w,paddle.h);
+        ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2); ctx.fillStyle='#fda4af'; ctx.fill();
+        // bricks
+        ctx.fillStyle='#22c55e'; bricks.forEach(b=>{ if(!b.hit) ctx.fillRect(b.x,b.y,b.w,b.h); });
+      }
+      function tick(){
+        ball.x+=ball.vx; ball.y+=ball.vy;
+        // walls
+        if(ball.x<ball.r||ball.x>W-ball.r) ball.vx*=-1;
+        if(ball.y<ball.r) ball.vy*=-1;
+        if(ball.y>H-ball.r){ gameOver(); }
+        // paddle
+        if(ball.y+ball.r>paddle.y && ball.x>paddle.x && ball.x<paddle.x+paddle.w && ball.vy>0){ ball.vy*=-1; const hitPos=(ball.x-(paddle.x+paddle.w/2))/(paddle.w/2); ball.vx = hitPos*4; }
+        // bricks
+        for(const b of bricks){ if(!b.hit && ball.x>b.x && ball.x<b.x+b.w && ball.y-ball.r<b.y+b.h && ball.y+ball.r>b.y){ b.hit=true; ball.vy*=-1; score++; onScore(score); break; } }
+        draw();
+      }
+      function mouse(e){ const rect=c.getBoundingClientRect(); const mx=e.clientX-rect.left; paddle.x = Math.min(W-paddle.w, Math.max(0, mx - paddle.w/2)); }
+      function start(){ if(alive) return; setup(); score=0; onScore(score); alive=true; ball={x:W/2,y:H-40,vx:3,vy:-3,r:7}; loop=setInterval(tick,16); }
+      function reset(){ clearInterval(loop); alive=false; start(); }
+      function destroy(){ clearInterval(loop); c.removeEventListener('mousemove',mouse); window.removeEventListener('keydown',keys); }
+      function keys(e){ if(e.key==='ArrowLeft') paddle.x=Math.max(0,paddle.x-24); if(e.key==='ArrowRight') paddle.x=Math.min(W-paddle.w,paddle.x+24); }
+      function gameOver(){ clearInterval(loop); alive=false; }
+      c.addEventListener('mousemove',mouse); window.addEventListener('keydown',keys);
+      draw(); onScore(0);
+      return { start, reset, destroy };
+    }
+
+  </script>
+</body>
+</html>
